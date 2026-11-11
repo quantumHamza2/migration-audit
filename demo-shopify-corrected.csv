@@ -1,0 +1,10 @@
+Handle,Title,Published,Variant SKU,Variant Price,Option1 value,Status,Image Src
+everyday-shirt,Everyday shirt,true,SHIRT-BL-S,49,Small,active,
+everyday-shirt,,,SHIRT-BL-M,49,Medium,,
+canvas-tote,Canvas tote,true,TOTE-01,24,Default Title,active,
+weekend-cap,Weekend cap,true,CAP-01,32,Default Title,active,
+everyday-socks,Everyday socks,true,SOCK-01,12,Default Title,active,
+everyday-socks-2,Everyday socks duplicate,true,SOCK-01,12,Default Title,active,
+utility-jacket,Utility jacket,true,JACKET-01,95,Default Title,active,
+studio-mug,Studio mug,true,MUG-01,18.00,Default Title,active,
+studio-mug,,,,,,,https://example.invalid/mug-detail.jpg

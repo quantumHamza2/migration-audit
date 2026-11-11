@@ -1,0 +1,18 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const demo = require('./demo.js');
+const { audit } = require('./core.js');
+const { report } = require('./report.js');
+const project = require('./project.js');
+fs.writeFileSync(path.join(__dirname, 'demo-woocommerce.csv'), demo.source + '\n');
+fs.writeFileSync(path.join(__dirname, 'demo-shopify.csv'), demo.target + '\n');
+fs.writeFileSync(path.join(__dirname, 'sample-report.html'), report(audit(demo.source, demo.target, { sameBasis: true, demo: true, sourceName: 'demo-woocommerce.csv', targetName: 'demo-shopify.csv' })));
+const originalInputs = { source: { name: 'demo-woocommerce.csv', text: demo.source }, target: { name: 'demo-shopify.csv', text: demo.target } };
+const original = audit(demo.source, demo.target, { sameBasis: true, demo: true, sourceName: originalInputs.source.name, targetName: originalInputs.target.name });
+const sale = original.findings.find(f => f.sku === 'JACKET-01');
+if (sale) sale.note = 'Synthetic reviewer note: confirm the intended sale schedule with the merchant.';
+const nextInputs = { source: originalInputs.source, target: { name: 'demo-shopify-corrected.csv', text: demo.fixedTarget } };
+const next = project.recheck(original, audit(demo.source, demo.fixedTarget, { sameBasis: true, demo: true, sourceName: nextInputs.source.name, targetName: nextInputs.target.name }));
+fs.writeFileSync(path.join(__dirname, 'demo-shopify-corrected.csv'), demo.fixedTarget + '\n');
+fs.writeFileSync(path.join(__dirname, 'sample-recheck-report.html'), report({ ...next, projectName: 'Demo · corrected catalog' }));
+fs.writeFileSync(path.join(__dirname, 'sample-project.json'), project.writeProject('Demo · corrected catalog', nextInputs, next, project.snapshot(originalInputs, original)));

@@ -1,0 +1,11 @@
+ID,Type,SKU,Name,Published,Regular price,Sale price
+100,variable,SHIRT,Everyday shirt,1,,
+101,variation,SHIRT-BL-S,Everyday shirt / Blue / S,1,49,
+102,variation,SHIRT-BL-M,Everyday shirt / Blue / M,1,49,
+103,variation,SHIRT-BL-L,Everyday shirt / Blue / L,1,49,
+200,simple,TOTE-01,Canvas tote,1,24,
+300,simple,CAP-01,Weekend cap,1,32,
+400,simple,SOCK-01,Everyday socks,1,12,
+500,simple,,Studio scarf,1,38,
+600,simple,JACKET-01,Utility jacket,1,120,95
+700,simple,MUG-01,Studio mug,1,18,

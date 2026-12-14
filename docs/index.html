@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Migration Audit · Check every product after your Shopify migration</title>
+<meta name="description" content="Compare your old store's product export with your new Shopify catalog. Find missing products, changed prices, hidden items and SKU problems. Free demo, audits from $15.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Migration Audit · Did every product make it to Shopify?">
+<meta property="og:description" content="Find missing products, changed prices and hidden items after a WooCommerce, Square or Adobe Commerce to Shopify migration. Free demo, audits from $15.">
+<meta property="og:url" content="https://quantumhamza2.github.io/migration-audit/">
+<meta property="og:image" content="https://quantumhamza2.github.io/migration-audit/assets/dashboard.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; findings set as a price-check ledger (wrong price struck, expected price beside it, multiplier tag). */
+:root{
+  --bg:#f4f7f5; --surface:#ffffff; --ink:#13201b; --muted:#56655f; --line:#d9e2dd;
+  --accent:#0b6e5f; --accent-ink:#ffffff; --bad:#b8402b; --bad-soft:#fbe9e4; --warn:#a86a12; --warn-soft:#fbf1df;
+  --display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body:"IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1714; --surface:#16211d; --ink:#e6eeea; --muted:#9aaba4; --line:#28362f;
+  --accent:#3fbfa6; --accent-ink:#06120e; --bad:#ff8a73; --bad-soft:#3a1f19; --warn:#f0b458; --warn-soft:#33270f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1714; --surface:#16211d; --ink:#e6eeea; --muted:#9aaba4; --line:#28362f;
+  --accent:#3fbfa6; --accent-ink:#06120e; --bad:#ff8a73; --bad-soft:#3a1f19; --warn:#f0b458; --warn-soft:#33270f; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--body)}
+.wrap{max-width:860px;margin:0 auto;padding-block:56px 72px;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));display:grid;gap:72px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.08}
+h1{font-size:clamp(2.4rem,6vw,3.9rem);font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(1.5rem,3.4vw,2rem);font-weight:700;letter-spacing:-.01em}
+h3{font-size:1.1rem;font-weight:700}
+p{margin:0;max-width:65ch}
+.eyebrow{font:500 .78rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+a{color:var(--accent)}
+a:focus-visible,.btn:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+section{display:grid;gap:20px}
+.lede{font-size:1.15rem;color:var(--muted)}
+
+/* hero */
+.hero{display:grid;gap:22px}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 18px;border-radius:8px;font:600 .95rem/1 var(--body);text-decoration:none;border:1.5px solid var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.ghost{color:var(--accent);background:transparent}
+.tally{display:flex;flex-wrap:wrap;gap:8px 28px;font:400 .9rem/1.4 var(--mono);color:var(--muted);border-top:1px solid var(--line);padding-top:18px}
+.tally b{color:var(--ink);font-weight:500}
+
+/* ledger */
+.ledger{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;padding:20px 22px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .what{min-width:0;display:grid;gap:4px}
+.row .who{font:500 .78rem/1.3 var(--mono);color:var(--muted);letter-spacing:.03em}
+.row .item{font-weight:600}
+.row .why{color:var(--muted);font-size:.93rem}
+.price{text-align:right;display:grid;gap:4px;justify-items:end;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.price .wrong{color:var(--bad);font-size:1.15rem;font-weight:500;text-decoration:line-through;text-decoration-thickness:2px}
+.price .right{color:var(--muted);font-size:.9rem}
+.tag{font:500 .72rem/1 var(--mono);padding:5px 8px;border-radius:5px;letter-spacing:.04em}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.note{font-size:.88rem;color:var(--muted)}
+
+/* checks */
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px 28px;padding:0;margin:0;list-style:none}
+.checks li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:baseline;padding-block:10px;border-bottom:1px dashed var(--line)}
+.checks code{font:500 .74rem/1 var(--mono);color:var(--accent);min-width:3.6em}
+
+/* steps: a real sequence */
+.steps{display:grid;gap:0;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:2.4rem 1fr;gap:14px;padding-block:14px;border-top:1px solid var(--line)}
+.steps li::before{content:counter(s);font:700 1.3rem/1.2 var(--display);color:var(--accent)}
+.steps li:first-child{border-top:0}
+
+/* packages */
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:10px;align-content:start}
+.card .amt{font:700 2rem/1 var(--display)}
+.card .amt small{font:400 .85rem var(--mono);color:var(--muted)}
+.card p{font-size:.93rem;color:var(--muted)}
+.card.mid{border-color:var(--accent)}
+
+/* prototype */
+.proto{display:grid;gap:14px;border-left:3px solid var(--accent);padding-left:20px}
+.proto ul{margin:0;padding-left:1.1em;display:grid;gap:4px;color:var(--muted)}
+
+footer{display:grid;gap:14px;border-top:1px solid var(--line);padding-top:28px}
+@media (max-width:520px){.row{grid-template-columns:1fr}.price{justify-items:start;text-align:left}}
+@media (prefers-reduced-motion:no-preference){.btn{transition:transform .15s}.btn:hover{transform:translateY(-1px)}}
+
+/* screenshot */
+.shot{margin:0;display:grid;gap:10px}
+.shot img{width:100%;height:auto;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 40px #13201b14;display:block}
+.shot figcaption{font-size:.9rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <span class="eyebrow">Migration Audit · Shopify migration checks</span>
+    <h1>Moved to Shopify? Make sure <em>every product</em> made it.</h1>
+    <p class="lede">Migration Audit compares your old store's product export with your new Shopify catalog, SKU by SKU. It flags every missing product, changed price, hidden item and broken SKU before your customers find them.</p>
+    <div class="ctas">
+      <a class="btn primary" href="try/">Try the free demo</a>
+      <a class="btn ghost" href="https://www.fiverr.com/s/qbj8l5p" target="_blank" rel="noopener">Get your store audited · from $15</a>
+    </div>
+    <div class="tally">
+      <span><b>WooCommerce · Square · Adobe Commerce · any CSV</b> → Shopify</span>
+      <span><b>Files stay</b> in your browser</span>
+      <span><b>No password</b> needed</span>
+    </div>
+  </header>
+
+  <section aria-labelledby="see">
+    <span class="eyebrow">The real app, not a mock-up</span>
+    <h2 id="see">See what a check looks like</h2>
+    <figure class="shot">
+      <a href="try/"><img src="assets/dashboard.png" width="1440" height="1080" alt="Migration Audit dashboard comparing a WooCommerce export with a Shopify export, showing matched SKUs, open differences and items needing review"></a>
+      <figcaption>The full app, which runs on my computer for client audits. The <a href="try/">online demo</a> is a lighter version that runs in your browser: press <b>Compare catalogs</b> on the synthetic store data, or drop in your own two CSV exports. Nothing is uploaded.</figcaption>
+    </figure>
+    <div class="ctas">
+      <a class="btn ghost" href="try/">Open the live demo</a>
+      <a class="btn ghost" href="sample-report.html">Read a sample report</a>
+      <a class="btn ghost" href="https://github.com/quantumHamza2/migration-audit" target="_blank" rel="noopener">View the source on GitHub</a>
+    </div>
+  </section>
+
+  <section aria-labelledby="catches">
+    <span class="eyebrow">What goes wrong in a migration</span>
+    <h2 id="catches">What Migration Audit catches</h2>
+    <ul class="checks">
+      <li><code>MISSING</code><span>Products in the old store that never arrived in Shopify</span></li>
+      <li><code>PRICE</code><span>Prices that changed in the import, including slipped decimal points (30 → 300)</span></li>
+      <li><code>HIDDEN</code><span>Products that were live before but are now draft or unpublished</span></li>
+      <li><code>SKU</code><span>Blank or duplicate SKUs that break matching and inventory</span></li>
+      <li><code>SALE</code><span>Sale-priced items held for a human to confirm</span></li>
+      <li><code>RECHECK</code><span>Run again on a fresh export to prove every fix landed</span></li>
+    </ul>
+    <p class="note">You get a ranked list of problems, a shareable report and a corrected Shopify CSV for price fixes. A comparison is not a launch certification: live pages, redirects, checkout and order data are out of scope, and the report says so.</p>
+  </section>
+
+  <section aria-labelledby="found">
+    <span class="eyebrow">Proof from live stores</span>
+    <h2 id="found">Errors I've found on real Shopify stores</h2>
+    <p>In November 2026 I scanned the public catalogs of 296 Shopify stores and confirmed 5 live price errors. Every one could be added to the cart. Brand names are left out; each brand was told privately.</p>
+    <div class="ledger">
+      <div class="row">
+        <div class="what">
+          <span class="who">ORGANIC FOODS BRAND · INDIA</span>
+          <span class="item">Cold-milled flax seed powder, 400 g</span>
+          <span class="why">The 200 g pack is ₹179 and the listed MRP is ₹399. A missing decimal point.</span>
+        </div>
+        <div class="price"><span class="wrong">₹29,900</span><span class="right">expected ≈ ₹299</span><span class="tag bad">×100</span></div>
+      </div>
+      <div class="row">
+        <div class="what">
+          <span class="who">CONSUMER ELECTRONICS BRAND · INDIA</span>
+          <span class="item">Smartwatch, one colour option</span>
+          <span class="why">The other 7 colours are ₹1,549. Same missing decimal.</span>
+        </div>
+        <div class="price"><span class="wrong">₹1,54,900</span><span class="right">expected ₹1,549</span><span class="tag bad">×100</span></div>
+      </div>
+      <div class="row">
+        <div class="what">
+          <span class="who">BABY CLOTHING BRAND · INDIA</span>
+          <span class="item">Newborn gift set, 3–6 months size</span>
+          <span class="why">The 0–3 and 6–12 month sizes are ₹699. An extra 9.</span>
+        </div>
+        <div class="price"><span class="wrong">₹6,999</span><span class="right">expected ₹699</span><span class="tag bad">×10</span></div>
+      </div>
+      <div class="row">
+        <div class="what">
+          <span class="who">FINE JEWELLERY STORE · USA</span>
+          <span class="item">Lab-grown diamond stud earrings, live with no photo</span>
+          <span class="why">One of 13 products with zero images. The same catalog had 25 duplicate titles and 228 of 256 products with no product type.</span>
+        </div>
+        <div class="price"><span class="wrong" style="text-decoration:none">$4,000</span><span class="right">0 images</span><span class="tag warn">NO PHOTO</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="how">
+    <span class="eyebrow">How an order works</span>
+    <h2 id="how">From two exports to a clean catalog</h2>
+    <ol class="steps">
+      <li><span><b>You send two product exports:</b> one from your old store and one from Shopify. No passwords.</span></li>
+      <li><span><b>I run the audit</b> and send you a ranked report of every missing, changed or hidden product.</span></li>
+      <li><span><b>You tick what to fix.</b> I never change a price or product you haven't approved.</span></li>
+      <li><span><b>I fix it with a CSV import</b> into Shopify, or with collaborator access.</span></li>
+      <li><span><b>I re-check</b> against a fresh export to confirm every fix landed.</span></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="price">
+    <span class="eyebrow">Fixed prices · ordered through Fiverr</span>
+    <h2 id="price">Packages</h2>
+    <div class="pk">
+      <div class="card"><h3>Migration Check</h3><div class="amt">$15 <small>· 2 days</small></div><p>Old store vs. new Shopify catalog, up to 500 products, with a ranked issue report.</p></div>
+      <div class="card mid"><h3>Check + Fix</h3><div class="amt">$40 <small>· 4 days</small></div><p>The full report, plus up to 50 fixes imported into Shopify.</p></div>
+      <div class="card"><h3>Full Cleanup</h3><div class="amt">$90 <small>· 7 days</small></div><p>Up to 2,000 products, 200 fixes, and a re-check after import.</p></div>
+    </div>
+    <div class="ctas"><a class="btn primary" href="https://www.fiverr.com/s/qbj8l5p" target="_blank" rel="noopener">Order on Fiverr</a></div>
+    <p>Bigger catalog or a custom job, such as a daily supplier CSV sync? Message me on Fiverr and I'll quote it. I'm open to negotiating.</p>
+  </section>
+
+  <section aria-labelledby="who">
+    <span class="eyebrow">Who's behind it</span>
+    <div class="proto">
+      <h2 id="who">Hamza Khan</h2>
+      <p>Computer Science student at SRM (graduating 2027) and former Data Science intern at Lowe's India. I built Migration Audit because migrations fail quietly: the import says "done" and nobody checks product by product.</p>
+      <ul>
+        <li>Early access (v0.4), tested on synthetic catalogs with 51 automated tests</li>
+        <li>Source code is public on <a href="https://github.com/quantumHamza2/migration-audit" target="_blank" rel="noopener">GitHub</a></li>
+        <li>Also on <a href="https://www.linkedin.com/in/hamza-khan-48415518a" target="_blank" rel="noopener">LinkedIn</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <h2>Migrating soon, or just finished?</h2>
+    <p>Not sure you need a full audit? Send me your two exports on Fiverr and I'll point out 3 issues for free.</p>
+    <div class="ctas">
+      <a class="btn primary" href="https://www.fiverr.com/s/qbj8l5p" target="_blank" rel="noopener">Order on Fiverr</a>
+      <a class="btn ghost" href="try/">Try the free demo</a>
+    </div>
+    <p class="note">© 2026 Mohammad Hamza Khan. Migration Audit is not affiliated with Shopify, WooCommerce, Square or Adobe.</p>
+  </footer>
+</div>
+</body>
+</html>

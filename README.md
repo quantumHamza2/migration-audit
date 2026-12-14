@@ -2,6 +2,8 @@
 
 **Check that your store's products came across correctly after a platform switch.**
 
+**[Try the live demo](https://quantumhamza2.github.io/migration-audit/try/)** · [Website](https://quantumhamza2.github.io/migration-audit/) · [Sample report](https://quantumhamza2.github.io/migration-audit/sample-report.html) · [Get your store audited from $15](https://www.fiverr.com/s/qbj8l5p)
+
 Moving to Shopify from WooCommerce, Square or Adobe Commerce (Magento)? Migration Audit compares the old platform's product export with your new Shopify export, product by product, matched by SKU. It shows you exactly what went wrong:
 
 - **Missing products:** in the old store but not in the new one

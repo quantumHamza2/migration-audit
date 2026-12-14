@@ -71,12 +71,4 @@ test('merchant draft changes just the confirmed price, retaining quoted fields a
  const draft=merchant.priceDraft(project);
  assert.equal(draft.text,target.replace(',001,4,',',001,40,'));
  assert.equal(draft.remaining,0);
- const local=await merchant.answer(project,{question:'Why did 001 change price?'},{configured:false});
- assert.match(local.items[0].text,/40 → new price 4/);
- const fake={configured:true,run:async(role,data)=>{
-  assert.equal(data.question,'Explain price changes');
-  assert.equal(data.evidence[1].id,local.items[0].id);
-  return {advice:{summary:'Review the coat price.',recommendations:[]}};
- }};
- assert.equal((await merchant.answer(project,{question:'Explain price changes',ai:true},fake)).mode,'AI assistant');
 });

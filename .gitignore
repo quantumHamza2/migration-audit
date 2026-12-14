@@ -12,3 +12,11 @@ node_modules/
 
 # Logs
 *.log
+
+# Founder outreach (contact lists stay private)
+outreach/
+
+# Local AI/dev tooling (not part of the product)
+.claude/
+CLAUDE.md
+graphify-out/

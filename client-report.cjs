@@ -4,6 +4,7 @@ const Project = require('./project.js');
 const Report = require('./report.js');
 const Workspace = require('./workspace.js');
 const Demo = require('./demo.js');
+const Assistant = require('./assistant/index.cjs');
 
 function exportFile(input, side) {
   const platform = input?.layout ? (side === 'source' ? 'Original store' : 'New store') : (side === 'source' ? 'WooCommerce' : 'Shopify');
@@ -49,7 +50,7 @@ function overview(id, audit) {
   return {id, route: [audit.source.platform, audit.target.platform].join(' → '), summary: Report.summary(audit), sourceName:audit.sourceName, targetName:audit.targetName, sample: audit.demo, matched: audit.matched, prices: audit.priceChecked,
     publications: audit.publicationChecked, differences: open.filter(f => f.kind === 'difference').length,
     uncertain: open.filter(f => f.kind === 'review').length, expected: audit.findings.length-open.length,
-    groups: [...groups.values()], warnings: Workspace.warnings(audit)};
+    groups: [...groups.values()], warnings: Workspace.warnings(audit), assistant: Assistant.starter(audit)};
 }
 
 function download(project) {

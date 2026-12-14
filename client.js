@@ -57,10 +57,7 @@ function showReport(report) {
   currentReport = report;
   remember(report.id);
   try { localStorage.setItem('recent-migration',report.id); } catch {}
-  byId('merchant-answer').replaceChildren();
-  byId('merchant-chat').reset();
-  byId('draft-prices').hidden = !report.groups.some(g=>g.title==='Price changed');
-  json('/api/status').then(status=>{byId('ai-choice').hidden=!status.aiConfigured;}).catch(()=>{});
+  resetChat(report);
 
   byId('start').hidden = true;
   byId('result').hidden = false;
@@ -198,54 +195,208 @@ form.addEventListener('reset', () => {
 byId('guide-button').addEventListener('click', () => byId('guide').showModal());
 byId('close-guide').addEventListener('click', () => byId('guide').close());
 
-const assistantPanel = document.querySelector('.merchant-panel');
-async function dashboardAction(action,body) {
-  const id = currentReport.id;
-  const answer = byId('merchant-answer');
-  const buttons = [...assistantPanel.querySelectorAll('button'),byId('recheck-file'),byId('restart')];
-  buttons.forEach(button => button.disabled = true);
-  answer.textContent = action === 'ask' ? 'Checking this catalog…' : 'Preparing and verifying the catalog…';
+// ---------- Migration assistant (chat) ----------
+const chatLog = byId('chat-log');
+const assistantPanel = byId('assistant');
+let chat = [];
+let busy = false;
+
+function rich(text) {
+  // Minimal, safe formatting: **bold**, "- " bullets and paragraphs. Text is never parsed as HTML.
+  const box = document.createElement('div');
+  box.className = 'rich';
+  let list = null;
+  for (const raw of String(text).split('\n')) {
+    const line = raw.trimEnd();
+    const bullet = /^\s*[-•*]\s+/.test(line);
+    if (!line.trim()) { list = null; continue; }
+    const target = bullet ? (list ||= box.appendChild(document.createElement('ul'))).appendChild(document.createElement('li')) : box.appendChild(document.createElement('p'));
+    if (!bullet) list = null;
+    line.replace(/^\s*[-•*]\s+/, '').split('**').forEach((part, i) => target.append(i % 2 ? element('strong', part) : document.createTextNode(part)));
+  }
+  return box;
+}
+
+function issueCard(card) {
+  const box = document.createElement('article');
+  box.className = 'issue-card sev-' + card.severity;
+  const head = document.createElement('div');
+  head.className = 'issue-head';
+  head.append(element('span', card.type), element('strong', card.product));
+  box.append(head);
+  if (card.was !== null && card.now !== null && card.was !== card.now && /price/.test(card.code)) {
+    const diff = document.createElement('p');
+    diff.className = 'diff';
+    diff.append(element('s', card.was), document.createTextNode(' → '), element('b', card.now));
+    box.append(diff);
+  }
+  box.append(element('p', card.detail));
+  const fix = element('p', card.fix);
+  fix.className = 'fix';
+  box.append(fix);
+  if (card.sku) box.append(element('small', 'SKU ' + card.sku));
+  return box;
+}
+
+function productLine(p) {
+  const row = document.createElement('div');
+  row.className = 'product-line';
+  const price = p.oldStore && p.newStore ? (p.oldStore.price === p.newStore.price ? 'Price ' + p.newStore.price : p.oldStore.price + ' → ' + p.newStore.price) : p.newStore ? 'Only in new store' : 'Only in old store';
+  row.append(element('strong', p.name || p.sku), element('span', [p.sku, price, p.status].filter(Boolean).join(' · ')));
+  return row;
+}
+
+function bubble(role) {
+  const node = document.createElement('div');
+  node.className = 'msg ' + role;
+  chatLog.append(node);
+  return node;
+}
+
+function scrollChat() { chatLog.lastElementChild?.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+
+function setSuggestions(list) {
+  const box = byId('suggestions');
+  box.replaceChildren();
+  for (const q of list || []) {
+    const chip = element('button', q);
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.onclick = () => ask(q);
+    box.append(chip);
+  }
+}
+
+function showAnswer(result) {
+  const node = bubble('assistant');
+  const who = element('span', result.mode === 'ai' ? 'Claude' : 'Audit assistant');
+  who.className = 'who';
+  node.append(who, rich(result.text));
+  if (result.notice) { const n = element('p', result.notice); n.className = 'notice'; node.append(n); }
+  if (result.cards?.length) {
+    const cards = document.createElement('div');
+    cards.className = 'cards';
+    result.cards.forEach(c => cards.append(issueCard(c)));
+    node.append(cards);
+  }
+  if (result.products?.length) {
+    const list = document.createElement('div');
+    list.className = 'products';
+    result.products.forEach(p => list.append(productLine(p)));
+    node.append(list);
+  }
+  for (const action of result.actions || []) {
+    if (action.type !== 'price-draft') continue;
+    const b = element('button', action.label);
+    b.type = 'button';
+    b.className = 'primary action';
+    b.onclick = () => priceDraft();
+    node.append(b);
+  }
+  setSuggestions(result.followUps);
+  scrollChat();
+}
+
+function resetChat(report) {
+  chat = [];
+  chatLog.replaceChildren();
+  const intro = bubble('assistant');
+  intro.append(rich(report.groups.length
+    ? 'I\'ve checked **' + report.matched + ' products** across both stores. Ask me about any product, price or issue, or whether this is ready to launch.'
+    : 'I\'ve checked **' + report.matched + ' products** and found no issues. Ask me about any product to double-check it.'));
+  setSuggestions(report.assistant?.suggestions);
+  byId('merchant-question').placeholder = report.assistant?.placeholder || 'Ask about a product, a price or launch readiness';
+  json('/api/status').then(status => {
+    byId('ai-choice').hidden = !status.assistantAI;
+    let saved = false;
+    try { saved = localStorage.getItem('assistant-ai') === 'on'; } catch {}
+    byId('use-ai').checked = !!status.assistantAI && saved;
+    updateBadge();
+  }).catch(() => {});
+}
+
+function updateBadge() {
+  const ai = byId('use-ai').checked && !byId('ai-choice').hidden;
+  byId('assistant-badge').textContent = ai ? 'Claude' : 'Audit data';
+  byId('assistant-badge').classList.toggle('ai', ai);
+}
+byId('use-ai').onchange = () => {
+  try { localStorage.setItem('assistant-ai', byId('use-ai').checked ? 'on' : 'off'); } catch {}
+  updateBadge();
+};
+
+function lock(on) {
+  busy = on;
+  for (const b of [...assistantPanel.querySelectorAll('button, input'), byId('recheck-file'), byId('restart')]) b.disabled = on;
+}
+
+async function call(action, body) {
+  const {token} = await json('/api/status');
+  return json('/api/reports/' + currentReport.id + '/' + action, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Workflow-Token': token}, body: JSON.stringify(body)});
+}
+
+async function ask(question) {
+  question = String(question || '').trim();
+  if (!question || busy) return;
+  byId('merchant-question').value = '';
+  bubble('user').append(element('p', question));
+  const ai = byId('use-ai').checked && !byId('ai-choice').hidden;
+  const waiting = bubble('assistant pending');
+  waiting.append(element('p', ai ? 'Claude is looking through your catalog…' : 'Checking your catalog…'));
+  setSuggestions([]);
+  scrollChat();
+  lock(true);
   try {
-    const {token} = await json('/api/status');
-    const result = await json('/api/reports/'+id+'/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Workflow-Token':token},body:JSON.stringify(body)});
-    if (action === 'recheck') {
-      const old = currentReport;
-      showReport(result);
-      answer.textContent = 'Rechecked against the original catalog. Confirmed changes: '+old.differences+' → '+result.differences+'. Findings needing review: '+old.uncertain+' → '+result.uncertain+'.';
-    } else if (action === 'price-draft') {
-      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-      downloadUrl = URL.createObjectURL(new Blob([result.text],{type:'text/csv;charset=utf-8'}));
-      const link = element('a','Download corrected destination CSV ↓');
-      link.href = downloadUrl;
-      link.download = result.filename;
-      answer.replaceChildren(element('strong','Correction draft verified'),element('p','Restored original regular prices for '+result.count+' matched items. The new comparison has '+result.remaining+' remaining findings. Review this file before importing it into your store.'),link);
-    } else {
-      answer.replaceChildren(element('strong',result.mode),element('p',result.message));
-      if (result.notice) answer.append(element('p',result.notice));
-      for (const rec of result.advice || []) answer.append(element('p',rec.text+' ['+rec.evidenceIds.join(', ')+']'));
-      const list = document.createElement('ul');
-      for (const item of result.items) list.append(element('li',item.id+' · '+item.text+' '+item.action));
-      answer.append(list);
-    }
-  } catch (error) {answer.textContent = error.message;}
-  finally {buttons.forEach(button=>button.disabled=false);}
+    const result = await call('ask', {question, ai, history: chat});
+    waiting.remove();
+    chat.push({role: 'user', text: question}, {role: 'assistant', text: result.text});
+    showAnswer(result);
+  } catch (error) {
+    waiting.remove();
+    showAnswer({mode: 'local', text: error.message, followUps: currentReport.assistant?.suggestions});
+  } finally { lock(false); byId('merchant-question').focus(); }
 }
-function ask(question) {
-  byId('merchant-question').value = question;
-  if (/^(prepare|generate|create) (a |the )?(price correction(s| draft)?|corrected price (csv|file))\s*[.!]?$/i.test(question.trim()))
-    return dashboardAction('price-draft',{});
-  return dashboardAction('ask',{question,ai:byId('use-ai').checked});
+
+async function priceDraft() {
+  if (busy) return;
+  lock(true);
+  const waiting = bubble('assistant pending');
+  waiting.append(element('p', 'Restoring original prices and re-checking the file…'));
+  scrollChat();
+  try {
+    const result = await call('price-draft', {});
+    waiting.remove();
+    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+    downloadUrl = URL.createObjectURL(new Blob([result.text], {type: 'text/csv;charset=utf-8'}));
+    const node = bubble('assistant');
+    node.append(rich('**Corrected file ready.** Original prices restored on **' + result.count + ' products**. I re-ran the audit on it: ' + (result.remaining ? result.remaining + ' other issues remain and need their own fixes.' : 'no issues remain.') + '\n\nCheck the file, import it into your new store, then upload a fresh export with **Recheck updated destination CSV**.'));
+    const link = element('a', 'Download corrected CSV ↓');
+    link.className = 'primary action';
+    link.href = downloadUrl;
+    link.download = result.filename;
+    node.append(link);
+    scrollChat();
+  } catch (error) {
+    waiting.remove();
+    showAnswer({mode: 'local', text: error.message});
+  } finally { lock(false); }
 }
-byId('merchant-chat').onsubmit = event => {event.preventDefault();ask(byId('merchant-question').value);};
-for (const button of document.querySelectorAll('[data-question]')) button.onclick = () => ask(button.dataset.question);
-byId('draft-prices').onclick = () => dashboardAction('price-draft',{});
+
+byId('merchant-chat').onsubmit = event => { event.preventDefault(); ask(byId('merchant-question').value); };
+
 byId('recheck-file').onchange = async event => {
   const file = event.target.files[0];
   event.target.value = '';
-  if (!file) return;
+  if (!file || busy) return;
+  const old = currentReport;
   try {
     if (file.size > 10*1024*1024) throw Error('Choose a destination CSV under 10 MB.');
     const text = new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-    await dashboardAction('recheck',{target:{name:file.name,text}});
-  } catch (e) {byId('merchant-answer').textContent=e.message;}
+    lock(true);
+    const result = await call('recheck', {target: {name: file.name, text}});
+    lock(false);
+    showReport(result);
+    const fixed = (old.differences + old.uncertain) - (result.differences + result.uncertain);
+    bubble('assistant').append(rich('**Rechecked** against your original catalog. Issues: **' + (old.differences + old.uncertain) + ' → ' + (result.differences + result.uncertain) + '**' + (fixed > 0 ? ', so ' + fixed + ' cleared.' : '.')));
+  } catch (e) { lock(false); showAnswer({mode: 'local', text: e.message}); }
 };

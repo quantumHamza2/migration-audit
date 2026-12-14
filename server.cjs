@@ -4,10 +4,12 @@ const {WorkflowEngine}=require('./agents/engine.cjs'),{OpenAIProvider}=require('
 const ClientReport = require('./client-report.cjs');
 const Project = require('./project.js');
 const Merchant = require('./merchant.cjs');
+const Assistant = require('./assistant/index.cjs');
+const {ClaudeAssistant} = require('./assistant/claude.cjs');
 const ROOT=__dirname;
 const assets=new Set(['sample-square.csv','sample-adobe.csv','index.html','review.html','team.html','client.css','client.js','styles.css','icon.svg','app.js','core.js','demo.js','project.js','report.js','workspace.js','workflow.html','workflow.css','workflow.js','README.md','ARCHITECTURE.md','sample-report.html','sample-recheck-report.html','sample-project.json','demo-woocommerce.csv','demo-shopify.csv','demo-shopify-corrected.csv']);
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.json':'application/json','.csv':'text/csv','.md':'text/plain'};
-async function createServer({directory=path.join(os.homedir(),'.migration-audit','workflows'),provider=new OpenAIProvider()}={}){
+async function createServer({directory=path.join(os.homedir(),'.migration-audit','workflows'),provider=new OpenAIProvider(),assistant=new ClaudeAssistant()}={}){
  const engine=new WorkflowEngine({directory,provider});await engine.init();await engine.recover();
  const token=randomBytes(32).toString('hex');
  const server=http.createServer(async(req,res)=>{
@@ -19,7 +21,7 @@ async function createServer({directory=path.join(os.homedir(),'.migration-audit'
   try{
    if(url.pathname.startsWith('/api/')){
     if(req.headers.origin&&req.headers.origin!==origin)return send(403,{error:'Cross-origin requests are not allowed.'});
-    if(req.method==='GET'&&url.pathname==='/api/status')return send(200,{token,aiConfigured:provider.configured,roles,storage:'Saved on this computer',mode:'Local single-user development server'});
+    if(req.method==='GET'&&url.pathname==='/api/status')return send(200,{token,aiConfigured:provider.configured,assistantAI:assistant.configured,assistantModel:assistant.configured?assistant.model:null,roles,storage:'Saved on this computer',mode:'Local single-user development server'});
     if(req.method==='GET'&&url.pathname==='/api/workflows')return send(200,await engine.list());
     const reportRoute = url.pathname.match(/^\/api\/reports\/([a-f0-9-]{36})(\/download)?$/);
     if (req.method === 'GET' && reportRoute) {
@@ -50,7 +52,7 @@ async function createServer({directory=path.join(os.homedir(),'.migration-audit'
         const fresh = await ClientReport.generate(engine,{source:previous.inputs.source,target,sameBasis:previous.audit.sameBasis});
         return send(201,fresh);
       }
-      const result = merchantRoute[2] === 'ask' ? await Merchant.answer(run.project,body,provider) : Merchant.priceDraft(run.project);
+      const result = merchantRoute[2] === 'ask' ? await Assistant.ask(run.project,body,assistant,e=>console.error('Assistant:',e?.constructor?.name,e?.status||'',e?.message)) : Merchant.priceDraft(run.project);
       return send(200,result);
     }
     if (url.pathname === '/api/reports') return send(201, await ClientReport.generate(engine, body));

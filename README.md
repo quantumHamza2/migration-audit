@@ -1,10 +1,44 @@
-# Migration workspace · early access 0.4
+# Migration Audit
 
-New: Discovery → Mapping → approval → Validation workflow with resumable local checkpoints and optional AI specialist analysis. Run `npm start` and open `http://127.0.0.1:8766/workflow.html`. See [Architecture and AI setup](ARCHITECTURE.md). Transfer and Launch roles are blocked pending implementation.
+**Check that your store's products came across correctly after a platform switch.**
 
-The privacy description below applies to the standalone catalog audit. Workflow projects are saved to your local server; AI mode explicitly shares evidence summaries with OpenAI.
+Moving to Shopify from WooCommerce, Square or Adobe Commerce (Magento)? Migration Audit compares the old platform's product export with your new Shopify export, product by product, matched by SKU. It shows you exactly what went wrong:
 
-## Standalone catalog audit
+- **Missing products:** in the old store but not in the new one
+- **Price changes:** prices that changed during the import, including slipped decimal points
+- **Hidden products:** products that were live before but are unpublished or in draft now
+- **SKU problems:** duplicate or blank SKUs that break matching and inventory
+
+You get a ranked list of problems, a report you can share with your team or client, and a corrected Shopify CSV for price fixes. After you fix things, re-check against a fresh export to confirm every issue is cleared.
+
+> **Status: early access (v0.4).** Tested with synthetic data. Looking for first merchants and migration freelancers to try it on real migrations. Need a catalog checked? [Open an issue](../../issues) or contact me through [my GitHub profile](https://github.com/quantumHamza2).
+
+### Supported platforms
+
+| Source (old store) | Destination |
+|---|---|
+| WooCommerce, Square, Adobe Commerce, or any CSV with custom column mapping | Shopify |
+
+### Quick start
+
+Requires Node.js 22+.
+
+```sh
+npm install
+npm start          # open http://127.0.0.1:8766/
+```
+
+The app opens on demo data. Drop in your own two CSV exports to audit your store. Your files are processed on your own computer.
+
+**Optional AI assistant:** ask questions about your audit in plain English ("which products are missing?"). It answers from your audit data offline. To get fuller answers from Claude, set `ANTHROPIC_API_KEY` before `npm start`. The guided migration workflow (`/workflow.html`) can optionally use OpenAI (`OPENAI_API_KEY`, `OPENAI_MODEL`); see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## License
+
+Copyright © 2026 Mohammad Hamza Khan. All rights reserved. The source is visible for evaluation. Using, copying or reselling it requires permission; see [LICENSE](LICENSE).
+
+---
+
+## Detailed guide: catalog audit
 
 A local, read-only WooCommerce → Shopify catalog comparison prototype. Use the hosted app or serve this directory locally with `python3 -m http.server 8765` and open `http://localhost:8765`. No API key or third-party package installation is required. The page starts with clearly labeled synthetic demo data. `sample-report.html` is the downloadable report generated from those same fixtures.
 
@@ -42,7 +76,7 @@ Variable/grouped parent records and other unsupported WooCommerce product types 
 
 ## Deliberate limits
 
-This is a prototype tested with synthetic fixtures, not validated on customer migrations. It does not inspect live stores, check redirects, compare images, test checkout, verify variant options, assess inventory, import records, correct a store or certify a launch. It does not yet include AI or fuzzy matching. Field differences are observations, not proof of a migration defect. Source publication checks cover only records explicitly marked `1`; parent publication semantics are not reconstructed.
+This is a prototype tested with synthetic fixtures, not validated on customer migrations. It does not inspect live stores, check redirects, compare images, test checkout, verify variant options, assess inventory, import records, correct a store or certify a launch. It does not use fuzzy matching, and the optional AI assistant only explains audit findings; it never changes them. Field differences are observations, not proof of a migration defect. Source publication checks cover only records explicitly marked `1`; parent publication semantics are not reconstructed.
 
 Pricing intent, tax treatment, currency and scheduled sales need customer context. Price checks are disabled unless the reviewer confirms a comparable basis. The prototype compares WooCommerce regular prices with Shopify variant prices, and sends any source record with a sale price to manual review.
 
@@ -50,10 +84,11 @@ All processing is browser-local. No files or telemetry are sent to a server. No 
 
 ## Development
 
-No third-party dependencies. Run tests with Node.js:
+The only dependency is the Anthropic SDK, used by the optional assistant. Run tests with Node.js 22+:
 
 ```sh
-node --test tests.cjs project-tests.cjs reliability-tests.cjs
+npm test           # audit engine, projects, workflow and assistant (51 tests)
+npm run test:api   # local server API (2 tests)
 ```
 
 Files: `core.js` is the CSV parser and audit engine; `project.js` handles project persistence and rechecks; `report.js` generates escaped standalone reports; `demo.js` contains synthetic fixtures; `workspace.js` handles coverage notices, CSV export and opt-in draft storage; `app.js` controls the paginated browser interface.
